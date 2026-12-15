@@ -1,75 +1,60 @@
-# twin-lanterns-spot-difference
+# Twin Lanterns
 
-[![make.fun · best-spot-the-difference-game-20261215-0400](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261215-0400)
-[![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/partpartong/twin-lanterns/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261215-0400)
-[![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/partpartong/twin-lanterns/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261215-0400)
+[![make.fun · best-spot-the-difference-game-20261215-0400](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
+[![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/partpartong/twin-lanterns/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400/leaderboard)
+[![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/partpartong/twin-lanterns/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
 
-**Twin Lanterns** — a spot-the-difference game across three hand-painted
-scenes: **Pasar Malam** (the night market), **Pelabuhan Fajar** (the harbour
-at dawn) and **Taman Teh** (the tea garden). Each scene is drawn twice,
-side by side, almost alike — but a handful of details quietly differ: the
-moon loses a bite, a cat slips away, a sail changes colour, a teacup goes
-missing. Find them all before the clock runs out.
+A spot-the-difference game in three painted scenes. Two pictures sit side by
+side — a night market under festival lanterns, a harbour at dawn, and a quiet
+tea garden — and each pair hides exactly seven differences: a lantern that
+changed colour, a cat that wandered off, a gull missing from the flock, a koi
+gone from the pond.
 
-Every picture is painted procedurally on canvas at runtime — no image
-files, no libraries, no network requests — so the differences are exact
-and the twins are pixel-identical everywhere else.
+Every scene is painted procedurally on canvas from a seeded generator, so the
+two panels are pixel-identical except where a difference was planted. There
+are no image assets and no dependencies; the soundscape (pentatonic chimes
+that climb with each find, a low wooden knock for a miss) is synthesised with
+WebAudio.
 
 ## How to play
 
-- **Click** a difference in either picture (original or twin). Found
-  differences get a green ring and a check badge on both pictures.
-- The counter at the top tracks how many remain, with a pip per difference.
-- **Wrong clicks cost 6 seconds** and break your combo. Combos pay bonus
-  points for consecutive finds.
-- **H** spends one of three hints per scene (−40 points) to ring the area
-  of a hidden difference.
-- Finish a scene for a time bonus; clear all three to win. Run out of
-  time and the lanterns dim — retry the scene.
+- Click or tap either picture where the two disagree. Found differences ring
+  in gold on both panels.
+- A wrong click costs five seconds and breaks your streak. Streaks pay
+  bonus points, and leftover time converts to score at the end of a scene.
+- You carry three hints for the whole run (`H`) — a pulse of lantern light
+  marks one remaining difference, for a small score cost.
+- Keyboard: arrow keys move a reticle between panels, `Enter` marks a spot,
+  `P` pauses, `M` mutes, `R` restarts the scene. A screen-reader status line
+  announces every find, miss and hint.
+- Each scene is timed (150s, 150s, 165s). Clear all three to light every
+  lantern; your best score is kept locally.
 
-## Controls
-
-| Input | Action |
-| --- | --- |
-| Mouse click | Mark a difference in either picture |
-| Arrow keys | Move the keyboard reticle (Shift = fine steps) |
-| Enter / Space | Mark at the reticle |
-| Tab | Switch the reticle between the twins |
-| H | Hint (3 per scene) |
-| 1 · 2 · 3 | Jump to a scene |
-| R | Restart scene |
-| P | Pause |
-| M | Mute |
-
-Sound is synthesised with WebAudio: combo chimes, a wrong-click thud,
-hint bells, fanfares and a soft night-market ambience. A screen-reader
-status line announces every find and how many remain.
-
-## Run it locally
-
-No build step, no dependencies — plain ES modules and canvas 2D.
+## Run it
 
 ```sh
 node serve.ts        # then open http://localhost:8080
-# or simply open game/index.html in a desktop browser
 ```
 
-To build the make.fun dossier (copies `game/` and `screenshots/` to `out/`
-and writes `out/dossier.json`):
+Node 22.18 or later, no install step. `main.ts` is the entry point that
+assembles the submission dossier (`game/` + `screenshots/` + `dossier.json`)
+into `MAKEFUN_OUTPUT_DIR`:
 
 ```sh
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-Requires Node.js 22.18 or later for `main.ts`; the game itself runs in any
-current desktop browser.
+Screenshot stills for the dossier are composed with `?shot=market`,
+`?shot=harbour`, `?shot=garden` and `?shot=title` (see `shots.json`).
 
 ## Layout
 
-- `game/index.html` — the page; everything it loads lives under `game/`
+- `game/index.html` — page shell
 - `game/src/scenes.js` — the three procedural scene painters and their
-  difference tables
-- `game/src/main.js` — game state, HUD, input, markers, timer, scoring
-- `game/src/audio.js` — procedural WebAudio sounds and ambience
-- `main.ts` — dossier entry point using `vendor/makefun-game.ts`
-- `screenshots/` — real renders of the game (market, harbour, garden, title)
+  seven differences each
+- `game/src/main.js` — engine: input, timer, scoring, hints, overlays
+- `game/src/audio.js` — synthesised WebAudio soundscape
+- `main.ts` / `serve.ts` — dossier builder and local static server
+- `vendor/makefun-game.ts` — the make.fun dossier library
+
+MIT licensed.
