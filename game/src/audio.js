@@ -1,123 +1,151 @@
-// Procedural WebAudio sounds for Twin Lanterns — no audio files, everything
-// is synthesised from oscillators and filtered noise on first interaction.
+// Twin Lanterns — tiny WebAudio soundscape.
+//
+// Everything is synthesised: soft pentatonic chimes for a find, a low wooden
+// knock for a miss, a paper-and-bamboo rustle for hints, and a slow pad that
+// breathes underneath the scenes. No audio files, no network. The context is
+// created lazily on the first user gesture so browsers never block us, and
+// the whole module degrades to silence when WebAudio is unavailable.
 
-let ctx = null;
-let muted = false;
-let ambienceNodes = null;
+const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
 
-function ensure() {
-  if (!ctx) {
+export class LanternAudio {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.muted = false;
+    this.padNodes = null;
+    this.findStep = 0;
+  }
+
+  // Call from any pointer/key handler. Safe to call repeatedly.
+  wake() {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      return;
+    }
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.5;
+    const gentle = this.ctx.createBiquadFilter();
+    gentle.type = "lowpass";
+    gentle.frequency.value = 5200;
+    this.master.connect(gentle).connect(this.ctx.destination);
+    this.startPad();
   }
-  if (ctx.state === "suspended") ctx.resume();
-  return ctx;
-}
 
-function tone(freq, dur, type, gain, slideTo, delay = 0) {
-  const ac = ensure();
-  if (!ac || muted) return;
-  const t0 = ac.currentTime + delay;
-  const osc = ac.createOscillator();
-  const amp = ac.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t0);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-  amp.gain.setValueAtTime(0, t0);
-  amp.gain.linearRampToValueAtTime(gain, t0 + 0.012);
-  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(amp).connect(ac.destination);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.05);
-}
-
-export function setMuted(value) {
-  muted = value;
-  if (muted) stopAmbience();
-}
-
-export function isMuted() {
-  return muted;
-}
-
-// A bright two-note chime, rising with the player's combo.
-export function foundChime(combo) {
-  const base = 660 * Math.pow(2, Math.min(combo, 8) / 12);
-  tone(base, 0.22, "sine", 0.16);
-  tone(base * 1.5, 0.34, "sine", 0.13, null, 0.07);
-  tone(base * 2, 0.4, "triangle", 0.06, null, 0.07);
-}
-
-// A soft low thud for a wrong click.
-export function wrongThud() {
-  tone(150, 0.22, "sine", 0.2, 82);
-  tone(96, 0.3, "triangle", 0.12, 60, 0.02);
-}
-
-export function hintBell() {
-  tone(1180, 0.5, "sine", 0.1);
-  tone(1770, 0.42, "sine", 0.05, null, 0.03);
-}
-
-export function tickWarn() {
-  tone(880, 0.09, "square", 0.045);
-}
-
-export function sceneFanfare() {
-  [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.42, "triangle", 0.14, null, i * 0.11));
-  tone(1319, 0.7, "sine", 0.1, null, 0.46);
-}
-
-export function loseFall() {
-  [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, "triangle", 0.13, null, i * 0.14));
-}
-
-// Gentle night-market ambience: filtered noise swell plus occasional plucks.
-export function startAmbience() {
-  const ac = ensure();
-  if (!ac || muted || ambienceNodes) return;
-  const len = ac.sampleRate * 2;
-  const buffer = ac.createBuffer(1, len, ac.sampleRate);
-  const data = buffer.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) {
-    const white = Math.random() * 2 - 1;
-    last = last * 0.97 + white * 0.03;
-    data[i] = last * 3.2;
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.master) {
+      const t = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(t);
+      this.master.gain.linearRampToValueAtTime(muted ? 0 : 0.5, t + 0.15);
+    }
   }
-  const src = ac.createBufferSource();
-  src.buffer = buffer;
-  src.loop = true;
-  const filter = ac.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 420;
-  const amp = ac.createGain();
-  amp.gain.value = 0.05;
-  const lfo = ac.createOscillator();
-  lfo.frequency.value = 0.09;
-  const lfoGain = ac.createGain();
-  lfoGain.gain.value = 0.022;
-  lfo.connect(lfoGain).connect(amp.gain);
-  src.connect(filter).connect(amp).connect(ac.destination);
-  src.start();
-  lfo.start();
-  const pluckTimer = setInterval(() => {
-    if (muted || !ambienceNodes) return;
-    const scale = [523, 587, 659, 784, 880];
-    tone(scale[Math.floor(Math.random() * scale.length)], 0.9, "sine", 0.028);
-  }, 3400);
-  ambienceNodes = { src, lfo, amp, pluckTimer };
-}
 
-export function stopAmbience() {
-  if (!ambienceNodes) return;
-  clearInterval(ambienceNodes.pluckTimer);
-  try {
-    ambienceNodes.src.stop();
-    ambienceNodes.lfo.stop();
-  } catch {
-    // already stopped
+  // A slow two-oscillator pad a fifth apart, swelling on an LFO. Quiet enough
+  // to sit under concentration, warm enough to feel like lantern light.
+  startPad() {
+    if (!this.ctx || this.padNodes) return;
+    const ctx = this.ctx;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.028;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.07;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 0.012;
+    lfo.connect(lfoDepth).connect(gain.gain);
+    const voices = [196.0, 293.66, 392.0].map((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = i === 2 ? "sine" : "triangle";
+      osc.frequency.value = freq;
+      osc.detune.value = i * 3 - 3;
+      osc.connect(gain);
+      osc.start();
+      return osc;
+    });
+    gain.connect(this.master);
+    lfo.start();
+    this.padNodes = { gain, lfo, voices };
   }
-  ambienceNodes = null;
+
+  tone(freq, { type = "sine", peak = 0.16, attack = 0.008, decay = 0.5, delay = 0 } = {}) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t0);
+    gain.gain.linearRampToValueAtTime(peak, t0 + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
+    osc.connect(gain).connect(this.master);
+    osc.start(t0);
+    osc.stop(t0 + attack + decay + 0.05);
+  }
+
+  noiseBurst({ peak = 0.08, seconds = 0.18, cutoff = 900, delay = 0 } = {}) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime + delay;
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / frames);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = cutoff;
+    filter.Q.value = 0.8;
+    const gain = ctx.createGain();
+    gain.gain.value = peak;
+    src.connect(filter).connect(gain).connect(this.master);
+    src.start(t0);
+  }
+
+  // Each find climbs one step of the scale, so a scene ends on a little tune.
+  found() {
+    const freq = PENTATONIC[Math.min(this.findStep, PENTATONIC.length - 1)];
+    this.findStep += 1;
+    this.tone(freq, { peak: 0.18, decay: 0.65 });
+    this.tone(freq * 2, { peak: 0.05, decay: 0.35, delay: 0.02 });
+    this.noiseBurst({ peak: 0.025, seconds: 0.1, cutoff: 3400 });
+  }
+
+  missed() {
+    this.tone(146.83, { type: "triangle", peak: 0.14, decay: 0.22 });
+    this.noiseBurst({ peak: 0.05, seconds: 0.09, cutoff: 420 });
+  }
+
+  hint() {
+    this.noiseBurst({ peak: 0.06, seconds: 0.35, cutoff: 2100 });
+    this.tone(1318.5, { peak: 0.07, decay: 0.5, delay: 0.05 });
+  }
+
+  sceneClear() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) =>
+      this.tone(freq, { peak: 0.15, decay: 0.9, delay: i * 0.11 }),
+    );
+    this.findStep = 0;
+  }
+
+  sceneFailed() {
+    [392.0, 329.63, 261.63].forEach((freq, i) =>
+      this.tone(freq, { type: "triangle", peak: 0.13, decay: 0.8, delay: i * 0.16 }),
+    );
+    this.findStep = 0;
+  }
+
+  tick() {
+    this.tone(1567.98, { peak: 0.045, decay: 0.08 });
+  }
+
+  uiClick() {
+    this.tone(880, { peak: 0.06, decay: 0.12 });
+  }
 }
