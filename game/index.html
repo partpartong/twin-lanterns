@@ -3,26 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Twin Lanterns — a spot-the-difference game</title>
-<meta name="description" content="Twin Lanterns: hunt the differences between two near-identical painted scenes — a night market, a harbour at dawn and a tea garden — before the clock runs out.">
+<title>Twin Lanterns — spot the difference</title>
+<meta name="description" content="Twin Lanterns: two near-identical painted scenes, seven hidden differences in each. A night market, a harbour at dawn and a tea garden — find them all before the lanterns dim.">
 <style>
+  :root { color-scheme: dark; }
   html, body {
     margin: 0;
     height: 100%;
     overflow: hidden;
-    background: #171233;
+    background: radial-gradient(120% 120% at 50% 0%, #2a1e52 0%, #150f30 55%, #0b0820 100%);
     display: flex;
     align-items: center;
     justify-content: center;
+    font-family: Georgia, "Times New Roman", serif;
   }
-  #game {
+  #stage {
     display: block;
     touch-action: none;
     cursor: crosshair;
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+    border-radius: 10px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 214, 150, 0.18);
   }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status {
+  /* Screen-reader status line: announced, never painted. */
+  #announcer {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -33,8 +36,8 @@
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Twin Lanterns: two near-identical pictures side by side. Click a difference in either picture, or move the reticle with the arrow keys and press Enter. H for a hint, R to restart, P to pause, M to mute."></canvas>
-<p id="status" role="status" aria-live="polite"></p>
+<canvas id="stage" aria-label="Twin Lanterns. Two near-identical pictures sit side by side. Click or tap a difference in either picture. Arrow keys move a reticle, Enter marks a spot, H asks for a hint, P pauses, M mutes, R restarts the scene."></canvas>
+<p id="announcer" role="status" aria-live="polite"></p>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
